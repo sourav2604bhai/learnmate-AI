@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — LearnMate AI</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="auth-body">
+  <main class="auth-shell">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <div>
+          <div class="brand-name">LearnMate AI</div>
+          <div class="brand-sub">Your AI Study Partner</div>
+        </div>
+      </div>
+
+      <h1 class="auth-title">Welcome back</h1>
+      <p class="muted auth-subtitle">Sign in with your email and password to continue learning.</p>
+
+      <div id="auth-error" class="auth-error hidden" role="alert"></div>
+
+      <form id="login-form" class="auth-form">
+        <div class="auth-field">
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" autocomplete="email" placeholder="you@example.com" required />
+        </div>
+        <div class="auth-field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+        </div>
+        <button id="login-submit" type="submit" class="btn btn-primary auth-submit">Sign In</button>
+      </form>
+
+      <div class="auth-footer">
+        <span class="muted">New to LearnMate AI?</span>
+        <a href="/signup" class="auth-link">Create an account</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const savedTheme = localStorage.getItem("learnmate_theme") || "system";
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const resolvedTheme = savedTheme === "system" ? (prefersDark ? "dark" : "light") : savedTheme;
+    document.documentElement.setAttribute("data-theme", resolvedTheme);
+
+    const form = document.getElementById("login-form");
+    const errBox = document.getElementById("auth-error");
+    const submitBtn = document.getElementById("login-submit");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.classList.add("hidden");
+      errBox.textContent = "";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Signing in...";
+
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("login-email").value.trim(),
+            password: document.getElementById("login-password").value,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.detail || "Unable to sign in.");
+        }
+        window.location.href = "/";
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Sign In";
+      }
+    });
+  </script>
+</body>
+</html>
