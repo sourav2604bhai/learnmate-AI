@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: learnmate-ai-2
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    disk:
+      name: learnmate-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: LEARNMATE_DB_PATH
+        value: /data/learnmate.db
+      - key: LEARNMATE_UPLOAD_DIR
+        value: /data/uploads
+      - key: LEARNMATE_SECURE_COOKIES
+        value: "true"
+      - key: LEARNMATE_CORS_ORIGINS
+        sync: false
+      - key: LEARNMATE_TURN_URL
+        sync: false
+      - key: LEARNMATE_TURN_USERNAME
+        sync: false
+      - key: LEARNMATE_TURN_CREDENTIAL
+        sync: false
