@@ -1,4 +1,4 @@
-import { api, getAuthToken } from "./api.js";
+import { api } from "./api.js";
 import { escapeHtml, renderEmptyState, renderErrorBox, renderStatCard, showToast } from "./components.js";
 import { LiveProctorEngine, describeCameraError, getWarningMessage } from "./proctoring.js";
 
@@ -43,9 +43,7 @@ function connectExamWebSocket(roomCode, onEvent) {
     examWs = null;
   }
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const token = getAuthToken();
-  const qs = token ? `?token=${encodeURIComponent(token)}` : "";
-  const url = `${proto}//${window.location.host}/ws/exam-rooms/${encodeURIComponent(roomCode)}${qs}`;
+const url = `${proto}//${window.location.host}/ws/exam-rooms/${encodeURIComponent(roomCode)}`;
   try {
     examWs = new WebSocket(url);
     examWs.onmessage = (evt) => {
