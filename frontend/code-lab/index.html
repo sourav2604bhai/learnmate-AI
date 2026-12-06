@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="/static/code-lab/">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1e1e1e">
+  <meta name="description" content="H9 Multiplayer Offline Code Editor - Realtime CRDT Collaborative IDE with IndexedDB local persistence and live cursors">
+  <title>H9 Code Editor — Multiplayer Offline IDE</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="vendor/vs/editor/editor.main.css">
+</head>
+<body>
+  <div id="app-container">
+    <!-- Top Navigation Bar -->
+    <header id="top-nav">
+      <div class="nav-left">
+        <div class="brand">
+          <svg class="brand-logo" viewBox="0 0 24 24">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+          <span>H9 IDE</span>
+        </div>
+
+        <div class="room-badge" id="btn-room-info" title="Click to view room details or change room">
+          <span>📁</span>
+          <span id="nav-room-name">h9-workspace</span>
+        </div>
+
+        <div class="breadcrumbs">
+          <span>workspace</span>
+          <span>/</span>
+          <span id="nav-breadcrumb-file">src/index.js</span>
+        </div>
+      </div>
+
+      <div class="nav-center">
+        <!-- Sync & Online/Offline Pill -->
+        <div id="sync-status-pill" class="sync-pill online" title="Click to inspect offline sync details">
+          <div class="pulse-dot"></div>
+          <span id="sync-status-text">Online — Synced</span>
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <!-- Run Code Button -->
+        <button id="btn-run-code" class="btn btn-primary" title="Run active file in safe browser sandbox (Ctrl+Enter)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span>Run</span>
+        </button>
+
+        <!-- Toggle Offline Simulator -->
+        <button id="btn-toggle-offline" class="btn btn-action" title="Simulate network disconnection / drop">
+          <span id="btn-offline-icon">⚡</span>
+          <span id="btn-offline-label">Simulate Offline</span>
+        </button>
+
+        <!-- Spawn Multiplayer Bot Demo -->
+        <button id="btn-spawn-bots" class="btn btn-action" title="Developer-only simulated collaborators" style="display:none">
+          <span>🤖</span>
+          <span>Multiplayer Demo</span>
+        </button>
+
+        <!-- Open Second Peer Tab -->
+        <button id="btn-open-peer-tab" class="btn btn-action" title="Developer-only local test tab" style="display:none">
+          <span>👥</span>
+          <span>New Peer Tab</span>
+        </button>
+
+        <!-- Invite LearnMate Friends -->
+        <button id="btn-invite-friends" class="btn btn-action" title="Invite accepted LearnMate friends">👥 <span>Add from Friends</span></button>
+
+        <!-- Share Room Button -->
+        <button id="btn-share-room" class="btn btn-action" title="Share room invitation link">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span>Invite Friends</span>
+        </button>
+
+        <!-- Collaborator Avatars list -->
+        <div class="collaborator-avatars" id="nav-avatars" title="Active collaborators in this room">
+          <!-- Avatars dynamically injected -->
+        </div>
+
+        <!-- Settings Button -->
+        <button id="btn-open-settings" class="icon-btn" title="Editor Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Center Work Area -->
+    <div id="work-area">
+      <!-- Left Activity Bar -->
+      <nav id="activity-bar">
+        <div class="activity-top">
+          <!-- File Explorer Icon -->
+          <div class="activity-item active" data-view="explorer" title="Explorer (Ctrl+Shift+E)">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+              <polyline points="13 2 13 9 20 9"></polyline>
+            </svg>
+          </div>
+
+          <!-- Search Icon -->
+          <div class="activity-item" data-view="search" title="Search across all files (Ctrl+Shift+F)">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </div>
+
+          <!-- Source Control / CRDT Snapshot Icon -->
+          <div class="activity-item" data-view="scm" title="Source Control & Local Snapshots">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="18" cy="18" r="3"></circle>
+              <circle cx="6" cy="6" r="3"></circle>
+              <path d="M6 9v12"></path>
+              <path d="M18 9a9 9 0 0 1-9 9"></path>
+            </svg>
+          </div>
+
+          <!-- Multiplayer & Awareness Icon -->
+          <div class="activity-item" data-view="collab" title="Collaborators & Individual Undo">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span class="activity-badge" id="activity-peer-count">1</span>
+          </div>
+
+          <!-- Extensions / Plugins Icon -->
+          <div class="activity-item" data-view="extensions" title="Extensions & Language Tools">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+              <line x1="12" y1="22.08" x2="12" y2="12"></line>
+            </svg>
+          </div>
+        </div>
+
+        <div class="activity-bottom">
+          <div class="activity-item" id="activity-settings-btn" title="Manage Settings">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Sidebar Drawer -->
+      <aside id="sidebar">
+        <!-- 1. EXPLORER VIEW -->
+        <div class="sidebar-view active" id="view-sidebar-explorer">
+          <div class="sidebar-header">
+            <span class="sidebar-title">Explorer</span>
+            <div class="sidebar-actions">
+              <button class="icon-btn" id="btn-new-file" title="New File">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="12" y1="18" x2="12" y2="12"></line>
+                  <line x1="9" y1="15" x2="15" y2="15"></line>
+                </svg>
+              </button>
+              <button class="icon-btn" id="btn-new-folder" title="New Folder">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                  <line x1="12" y1="11" x2="12" y2="17"></line>
+                  <line x1="9" y1="14" x2="15" y2="14"></line>
+                </svg>
+              </button>
+              <button class="icon-btn" id="btn-export-zip" title="Download Workspace as ZIP">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="sidebar-content" id="file-tree-container">
+            <!-- File tree rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- 2. SEARCH VIEW -->
+        <div class="sidebar-view" id="view-sidebar-search">
+          <div class="sidebar-header">
+            <span class="sidebar-title">Search in Files</span>
+          </div>
+          <div class="search-box-container">
+            <input type="text" id="global-search-input" class="search-input" placeholder="Search across all files (Enter)...">
+          </div>
+          <div class="search-results" id="search-results-container">
+            <div style="padding: 12px; color: var(--text-muted); font-size: 11px;">Type keyword to search in all files.</div>
+          </div>
+        </div>
+
+        <!-- 3. SOURCE CONTROL VIEW -->
+        <div class="sidebar-view" id="view-sidebar-scm">
+          <div class="sidebar-header">
+            <span class="sidebar-title">Source Control</span>
+          </div>
+          <div class="sidebar-content" style="padding: 12px;">
+            <div style="margin-bottom: 12px;">
+              <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">LOCAL CRDT SNAPSHOTS</span>
+              <p style="font-size: 11.5px; color: var(--text-main); margin-top: 4px;">
+                Changes are automatically versioned via Yjs CRDT update blocks and stored in IndexedDB.
+              </p>
+            </div>
+            <button id="btn-create-snapshot" class="btn btn-action" style="width: 100%; margin-bottom: 12px;">
+              <span>📸</span> Save Named Snapshot
+            </button>
+            <div id="snapshots-list">
+              <!-- Snapshots list -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. MULTIPLAYER & INDIVIDUAL UNDO VIEW -->
+        <div class="sidebar-view" id="view-sidebar-collab">
+          <div class="sidebar-header">
+            <span class="sidebar-title">Multiplayer Presence</span>
+          </div>
+          <div class="sidebar-content">
+            <!-- Local User Customization -->
+            <div class="collab-section">
+              <div class="collab-label">Your Profile</div>
+              <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
+                <input type="color" id="user-color-picker" value="#007acc" style="width: 28px; height: 28px; border: none; border-radius: 4px; cursor: pointer; background: transparent;">
+                <input type="text" id="user-name-input" class="text-input" style="flex: 1;" placeholder="Your Name">
+              </div>
+              <span style="font-size: 10.5px; color: var(--text-muted);">Unique cursor color and avatar displayed to collaborators.</span>
+            </div>
+
+            <!-- Active Collaborators -->
+            <div class="collab-section">
+              <div class="collab-label" id="collab-peers-header">Active Collaborators (1)</div>
+              <div id="collab-peers-list">
+                <!-- Peer cards rendered here -->
+              </div>
+            </div>
+
+            <!-- Individual Undo Test & Explanation -->
+            <div class="collab-section">
+              <div class="collab-label">CRDT Individual Undo Test</div>
+              <div class="undo-test-box">
+                <p style="margin-bottom: 6px;"><strong>H9 Individual Undo Verification:</strong></p>
+                <p style="color: var(--text-muted); font-size: 11px; margin-bottom: 8px;">
+                  Only <em>your</em> changes are on your undo stack. Edits by remote collaborators are completely isolated!
+                </p>
+                <div style="display: flex; gap: 6px;">
+                  <button id="btn-test-undo" class="btn btn-action" style="flex: 1;">Undo (Ctrl+Z)</button>
+                  <button id="btn-test-redo" class="btn btn-action" style="flex: 1;">Redo (Ctrl+Y)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. EXTENSIONS VIEW -->
+        <div class="sidebar-view" id="view-sidebar-extensions">
+          <div class="sidebar-header">
+            <span class="sidebar-title">Language Tools</span>
+          </div>
+          <div class="sidebar-content" style="padding: 12px; font-size: 11.5px;">
+            <div style="margin-bottom: 12px; background: #1f1f1f; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color);">
+              <strong style="color: #3fb950;">● Monaco Built-in Workers</strong>
+              <p style="color: var(--text-muted); margin-top: 4px;">Syntax highlighting, auto-completion & linting for JS, TS, HTML, CSS, JSON, Python.</p>
+            </div>
+            <div style="margin-bottom: 12px; background: #1f1f1f; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color);">
+              <strong style="color: #58a6ff;">● Sandboxed Code Execution</strong>
+              <p style="color: var(--text-muted); margin-top: 4px;">Runs JS/TS in isolated Web Worker with captured console output and execution timeouts.</p>
+            </div>
+            <div style="margin-bottom: 12px; background: #1f1f1f; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color);">
+              <strong style="color: #d29922;">● Yjs Conflict-Free Replication</strong>
+              <p style="color: var(--text-muted); margin-top: 4px;">State-based CRDT engine with binary sync step 1 & 2 protocol and awareness.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="resize-handle-x" id="sidebar-resizer"></div>
+      </aside>
+
+      <!-- Main Editor Content Area -->
+      <main id="main-content">
+        <!-- Editor Tabs Bar -->
+        <div id="editor-tabs">
+          <!-- Dynamic Tabs -->
+          <div class="tabs-actions">
+            <button class="icon-btn" id="btn-split-editor" title="Toggle Side-by-Side Live Preview">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="12" y1="3" x2="12" y2="21"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Monaco Editor Host -->
+        <div id="monaco-container"></div>
+
+        <!-- Bottom Panel (Terminal, Output, Problems, Debug, Preview) -->
+        <section id="bottom-panel">
+          <div class="resize-handle-y" id="panel-resizer"></div>
+          <div class="panel-header">
+            <div class="panel-tabs">
+              <div class="panel-tab active" data-panel="terminal">
+                <span>Terminal</span>
+              </div>
+              <div class="panel-tab" data-panel="output">
+                <span>Output</span>
+              </div>
+              <div class="panel-tab" data-panel="problems">
+                <span id="problems-tab-title">Problems (0)</span>
+              </div>
+              <div class="panel-tab" data-panel="crdt-debug">
+                <span>CRDT & Network</span>
+              </div>
+              <div class="panel-tab" data-panel="preview">
+                <span>Live Preview</span>
+              </div>
+            </div>
+
+            <div class="panel-actions">
+              <button class="icon-btn" id="btn-clear-panel" title="Clear Current Panel">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                </svg>
+              </button>
+              <button class="icon-btn" id="btn-toggle-panel-size" title="Maximize/Restore Panel">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="18 15 12 9 6 15"></polyline>
+                </svg>
+              </button>
+              <button class="icon-btn" id="btn-close-panel" title="Close Panel (Ctrl+\`)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="panel-content">
+            <!-- 1. Interactive Terminal -->
+            <div class="panel-view active" id="view-terminal">
+              <div class="terminal-output" id="terminal-history"></div>
+              <div class="terminal-input-row">
+                <span class="terminal-prompt">h9@workspace:~$</span>
+                <input type="text" id="terminal-cmd-input" class="terminal-input" autocomplete="off" spellcheck="false" placeholder="Type 'help', 'run', 'ls', 'status'...">
+              </div>
+            </div>
+
+            <!-- 2. Execution Output -->
+            <div class="panel-view" id="view-output">
+              <div id="execution-output-content" style="font-family: var(--font-code); line-height: 1.5;">
+                Click 'Run' or press Ctrl+Enter to execute the currently open file.
+              </div>
+            </div>
+
+            <!-- 3. Problems / Markers -->
+            <div class="panel-view" id="view-problems">
+              <div id="problems-list" style="color: var(--text-muted);">No problems detected in the active workspace.</div>
+            </div>
+
+            <!-- 4. CRDT & Network Debug -->
+            <div class="panel-view" id="view-crdt-debug">
+              <div style="margin-bottom: 8px; font-weight: 600; color: #58a6ff;">YJS CRDT & PERSISTENCE METRICS</div>
+              <table class="debug-table">
+                <tbody>
+                  <tr>
+                    <td>Room Name:</td>
+                    <td id="debug-room-name">-</td>
+                  </tr>
+                  <tr>
+                    <td>Local Client ID:</td>
+                    <td id="debug-client-id">-</td>
+                  </tr>
+                  <tr>
+                    <td>IndexedDB Persistence:</td>
+                    <td><span class="debug-badge" style="background: rgba(46,160,67,0.2); color: #3fb950;">Active & Synced</span></td>
+                  </tr>
+                  <tr>
+                    <td>WebSocket State:</td>
+                    <td id="debug-ws-state">Connected</td>
+                  </tr>
+                  <tr>
+                    <td>Connected Peers:</td>
+                    <td id="debug-peers-count">1</td>
+                  </tr>
+                  <tr>
+                    <td>Offline Queued Edits:</td>
+                    <td id="debug-queued-edits">0</td>
+                  </tr>
+                  <tr>
+                    <td>Conflict Resolution Strategy:</td>
+                    <td>CRDT (Lamport Timestamps & Unique Client Vectors)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- 5. Live HTML Preview -->
+            <div class="panel-view" id="view-preview">
+              <iframe id="preview-frame" sandbox="allow-scripts allow-modals"></iframe>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <footer id="status-bar">
+      <div class="status-left">
+        <div class="status-item" id="status-room">
+          <span> room:</span>
+          <span id="sb-room-name">h9-workspace</span>
+        </div>
+        <div class="status-item" id="status-sync-indicator">
+          <span>✔</span>
+          <span id="sb-sync-text">Synced</span>
+        </div>
+        <div class="status-item" id="status-peers-indicator">
+          <span>👥</span>
+          <span id="sb-peers-count">1 User</span>
+        </div>
+      </div>
+
+      <div class="status-right">
+        <div class="status-item" id="sb-cursor-pos">Ln 1, Col 1</div>
+        <div class="status-item">Spaces: 2</div>
+        <div class="status-item">UTF-8</div>
+        <div class="status-item" id="sb-language">JavaScript</div>
+        <div class="status-item" id="btn-toggle-panel" title="Toggle Bottom Panel">
+          <span>⌨ Panel</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==========================================================================
+       Modals
+       ========================================================================== -->
+
+  <!-- Share Project Modal -->
+  <div class="modal-backdrop" id="modal-share">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">Share Multiplayer Room</div>
+        <button class="icon-btn modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 12.5px; color: var(--text-main);">
+          Share this link with collaborators to write and edit code together in real-time:
+        </p>
+        <div class="input-group">
+          <label class="input-label">Invitation Link</label>
+          <div style="display: flex; gap: 6px;">
+            <input type="text" id="share-link-input" class="text-input" style="flex: 1;" readonly>
+            <button id="btn-copy-share-link" class="btn btn-primary">Copy</button>
+          </div>
+        </div>
+        <div class="input-group">
+          <label class="input-label">Room Identifier</label>
+          <input type="text" id="share-room-input" class="text-input" readonly>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-action modal-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="modal-settings">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">Editor Settings</div>
+        <button class="icon-btn modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="input-group">
+          <label class="input-label">Theme</label>
+          <select id="settings-theme" class="text-input">
+            <option value="vs-dark">VS Code Dark+ (Default)</option>
+            <option value="vs">VS Code Light</option>
+            <option value="hc-black">High Contrast</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label class="input-label">Font Size (px)</label>
+          <input type="number" id="settings-font-size" class="text-input" value="14" min="10" max="28">
+        </div>
+        <div class="input-group">
+          <label class="input-label">Tab Size</label>
+          <select id="settings-tab-size" class="text-input">
+            <option value="2">2 spaces</option>
+            <option value="4">4 spaces</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label class="input-label">Minimap</label>
+          <select id="settings-minimap" class="text-input">
+            <option value="true">Enabled</option>
+            <option value="false">Disabled</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label class="input-label">Word Wrap</label>
+          <select id="settings-word-wrap" class="text-input">
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary modal-close" id="btn-save-settings">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New File / Folder Prompt Modal -->
+  <div class="modal-backdrop" id="modal-prompt">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="modal-prompt-title">New Item</div>
+        <button class="icon-btn modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="input-group">
+          <label class="input-label" id="modal-prompt-label">Name</label>
+          <input type="text" id="modal-prompt-input" class="text-input" placeholder="e.g. app.js or components/">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-action modal-close">Cancel</button>
+        <button class="btn btn-primary" id="btn-prompt-confirm">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container"></div>
+
+  <!-- ==========================================================================
+       Scripts & Vendor Bundles
+       ========================================================================== -->
+  <!-- 1. Offline Collaborative Stack (Yjs, WebsocketProvider, IndexeddbPersistence, Awareness, JSZip) -->
+  <script src="vendor/h9-collab.bundle.js"></script>
+
+  <!-- 2. Monaco Editor AMD Loader -->
+  <script src="vendor/vs/loader.js"></script>
+
+  <!-- 3. H9 Core Modules -->
+  <script src="js/runner.js"></script>
+  <script src="js/terminal.js"></script>
+  <script src="js/collab.js"></script>
+  <script src="js/file-tree.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/app.js"></script>
+
+<style>
+#lm-room-chat{position:fixed;right:18px;bottom:18px;width:300px;height:330px;z-index:10000;background:#171923;border:1px solid #373b52;border-radius:14px;box-shadow:0 18px 55px #0009;display:flex;flex-direction:column;color:#eef0ff;font:13px Inter,system-ui,sans-serif}#lm-room-chat header,#lm-video header{padding:10px 12px;border-bottom:1px solid #34384b;display:flex;justify-content:space-between;align-items:center;font-weight:700}#lm-chat-messages{padding:12px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:9px}#lm-chat-messages .msg{background:#252a3a;border-radius:9px;padding:8px 10px;overflow-wrap:anywhere}#lm-chat-messages .who{font-size:10px;color:#b8a7ff;font-weight:700;margin-bottom:3px}#lm-chat-form{display:flex;padding:9px;gap:6px;border-top:1px solid #34384b}#lm-chat-form input{min-width:0;flex:1;background:#24283a;color:white;border:1px solid #454b63;border-radius:8px;padding:9px}#lm-chat-form button,.lm-tool{background:#7658e8;color:white;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px}.lm-tool.lm-danger{background:#dc3545}.lm-tool:disabled{opacity:.45;cursor:not-allowed}#lm-video{position:fixed;right:332px;bottom:18px;width:290px;z-index:10001;background:#171923;border:1px solid #454b63;border-radius:14px;box-shadow:0 18px 55px #0009;color:white;font:13px Inter,system-ui,sans-serif;overflow:hidden}#lm-video video{width:100%;height:140px;object-fit:cover;background:#080a11}#lm-video header{cursor:move;user-select:none}#lm-remote-videos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px}#lm-remote-videos video{height:92px;border-radius:7px}#lm-remote-videos .lm-video-tile{position:relative}#lm-remote-videos .lm-video-tile span{position:absolute;left:7px;bottom:7px;background:#111b;color:#fff;padding:2px 6px;border-radius:5px;font-size:10px}#lm-video-grid{max-height:280px;overflow:auto}#lm-video .controls{display:flex;flex-wrap:wrap;gap:6px;padding:8px;justify-content:center}#lm-video.minimized{width:190px}#lm-video.minimized #lm-video-grid{display:none}#lm-video.hidden{display:none}#lm-video button,#lm-room-chat button{cursor:pointer}#lm-chat-toggle{position:fixed;right:18px;bottom:18px;z-index:10002;background:#7658e8;color:white;border:0;border-radius:30px;padding:11px 15px;display:none}#lm-video-toggle{position:fixed;right:155px;bottom:18px;z-index:10002;background:#262a3d;color:white;border:1px solid #454b63;border-radius:30px;padding:11px 15px;display:none;cursor:pointer}#lm-video-toggle.visible{display:block}#lm-room-chat.closed{display:none}#lm-chat-toggle.visible{display:block}@media(max-width:850px){#lm-video{right:10px;bottom:356px;width:min(280px,calc(100vw - 20px))}#lm-room-chat{right:10px;bottom:10px;width:min(300px,calc(100vw - 20px));height:320px}}
+</style>
+<section id="lm-room-chat"><header><span>💬 Room Chat <small id="lm-room-label"></small><small id="lm-room-connection" style="display:block;font-size:10px;color:#ffd479">Connecting…</small></span><button id="lm-chat-close" class="lm-tool">—</button></header><div id="lm-chat-messages"><div class="msg">Connecting to room chat…</div></div><form id="lm-chat-form"><input id="lm-chat-input" maxlength="2000" placeholder="Message everyone…" autocomplete="off"><button>Send</button></form></section><button id="lm-chat-toggle">💬 Room Chat</button>
+<section id="lm-video"><header><span>🎥 Video Call</span><button id="lm-video-hide" class="lm-tool">Hide</button></header><div id="lm-video-grid"><video id="lm-local-video" autoplay muted playsinline></video><div id="lm-remote-videos"></div></div><div class="controls"><button id="lm-camera" class="lm-tool">Camera on</button><button id="lm-mic" class="lm-tool">Mic on</button><button id="lm-end-call" class="lm-tool lm-danger" disabled>End Call</button><button id="lm-video-min" class="lm-tool">Minimize</button></div><p id="lm-media-status" style="padding:0 10px 8px;margin:0;color:#b9bdd0;font-size:11px">Enable camera and microphone to join the live room call.</p></section><button id="lm-video-toggle">🎥 Video Call</button>
+<div id="lm-friends-modal" class="lm-friends-backdrop" aria-hidden="true">
+  <section class="lm-friends-dialog" role="dialog" aria-modal="true" aria-labelledby="lm-friends-title">
+    <header><strong id="lm-friends-title">Add friends to this coding room</strong><button id="lm-friends-close" class="lm-tool" type="button">✕</button></header>
+    <p class="lm-friends-hint">Choose an accepted LearnMate friend and share this room's invite link.</p>
+    <input id="lm-friends-search" type="search" placeholder="Search your friends…" autocomplete="off">
+    <div id="lm-friends-list"><p>Loading friends…</p></div>
+    <footer><span id="lm-friends-status" aria-live="polite"></span><button id="lm-friends-copy" class="lm-tool" type="button">Copy room link</button></footer>
+  </section>
+</div>
+<style>
+#btn-invite-friends{background:#7658e8;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
+.lm-friends-backdrop{display:none;position:fixed;inset:0;z-index:10020;background:#050711bb;align-items:center;justify-content:center;padding:18px}.lm-friends-backdrop.open{display:flex}.lm-friends-dialog{width:min(440px,100%);max-height:80vh;overflow:hidden;background:#191c29;color:#f5f5ff;border:1px solid #494267;border-radius:16px;box-shadow:0 24px 80px #000b;display:flex;flex-direction:column;font:14px Inter,system-ui,sans-serif}.lm-friends-dialog header,.lm-friends-dialog footer{display:flex;align-items:center;justify-content:space-between;padding:14px;border-bottom:1px solid #34384b}.lm-friends-dialog footer{border-top:1px solid #34384b;border-bottom:0;gap:10px}.lm-friends-hint{color:#b9bdd0;padding:0 14px;margin:12px 0}.lm-friends-dialog input{margin:0 14px 10px;padding:10px;border-radius:8px;border:1px solid #454b63;background:#24283a;color:white}.lm-friends-dialog #lm-friends-list{overflow:auto;padding:4px 14px 14px;min-height:100px}.lm-friend-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #303448}.lm-friend-row .meta{flex:1;min-width:0}.lm-friend-row small{display:block;color:#aeb4ca}.lm-friend-row button{background:#7658e8;color:#fff;border:0;border-radius:7px;padding:7px 10px;cursor:pointer}.lm-friends-dialog footer span{font-size:11px;color:#b9bdd0}
+</style>
+<script src="js/code-lab-room.js"></script>
+<script>
+document.getElementById('lm-room-label').textContent=' · '+(new URLSearchParams(location.search).get('room')||'learnmate-room');</script>
+
+</body>
+</html>
