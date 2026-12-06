@@ -1,1 +1,0 @@
-# LearnMate AI backend package
